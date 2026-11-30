@@ -216,7 +216,7 @@ remove_checkout_dir() {
 }
 
 ghostty_config_file() {
-    # Keep in sync with bin/install.
+    # Keep in sync with bin/lib/hookup.sh.
     if [[ "$(uname -s)" == "Darwin" ]]; then
         printf '%s\n' "$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty"
     else
