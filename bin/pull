@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pull: pull the latest checkout, update submodules, check config hookups and reapply permissions
+# pull: pull the latest checkout, update submodules, check config hookups, install nvim plugins and reapply permissions
 # After the git pull, the freshly pulled bin/pull runs the rest as `pull --pulled-from <commit before the pull>`.
 # Keep accepting --pulled-from: older checkouts exec the new bin/pull with it.
 
@@ -10,6 +10,7 @@ PERMISSIONS_MANIFEST_NAME=".permissions"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/ui.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/permissions.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/hookup.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/nvim.sh"
 
 is_git_worktree() {
     local dir="$1"
@@ -84,6 +85,8 @@ fi
 submodule_summary "$subs_before"
 
 check_configs "$DOTFILES_HOME"
+
+install_nvim_plugins "$DOTFILES_HOME"
 
 enforce_permissions_manifest "$DOTFILES_HOME" "$PERMISSIONS_MANIFEST_NAME"
 

@@ -211,8 +211,11 @@ resolve_dotfiles_dir
 source "$DOTFILES_DIR/bin/lib/ui.sh"
 source "$DOTFILES_DIR/bin/lib/permissions.sh"
 source "$DOTFILES_DIR/bin/lib/hookup.sh"
+source "$DOTFILES_DIR/bin/lib/nvim.sh"
 
 hook_up_configs "$DOTFILES_DIR"
+
+install_nvim_plugins "$DOTFILES_DIR"
 
 # vscode theme
 UI_NESTED=1 bash "$DOTFILES_DIR/bin/vscode-theme" install || warn "VS Code theme setup failed"
