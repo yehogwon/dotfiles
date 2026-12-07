@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# pull: pull the latest checkout, update submodules, check config hookups, install nvim plugins and reapply permissions
-# After the git pull, the freshly pulled bin/pull runs the rest as `pull --pulled-from <commit before the pull>`.
-# Keep accepting --pulled-from: older checkouts exec the new bin/pull with it.
+# pull [<commit>]: pull the latest checkout, or check out <commit> (a branch name or a hash), then update
+# submodules, check config hookups, install nvim plugins and reapply permissions.
+# After the git pull, the freshly pulled bin/pull runs the rest as `pull --pulled-from <commit before the pull> [<commit>]`.
+# Keep accepting --pulled-from without <commit>: older checkouts exec the new bin/pull that way.
 
 set -euo pipefail
 
@@ -61,20 +62,62 @@ submodule_summary() {
     done
 }
 
-if [[ "${1:-}" != --pulled-from ]]; then
-    header "dot pull"
-    if ! command -v git >/dev/null 2>&1; then
-        err "git is required"
-        exit 1
+usage() {
+    printf 'usage: dot pull [<commit>]\n\n'
+    printf '  <commit>   a branch name to switch to and pull, or a commit hash to check out;\n'
+    printf '             `dot pull main` goes back to main\n'
+}
+
+# Fetch, then check out $1: a local or remote branch (pulled when it tracks one), else a commit (detached HEAD).
+checkout_ref() {
+    local ref="$1" remote out
+
+    remote="$(git -C "$DOTFILES_HOME" config branch.main.remote 2>/dev/null || echo origin)"
+    if ! out="$(GIT_TERMINAL_PROMPT=0 git -C "$DOTFILES_HOME" fetch --quiet "$remote" 2>&1 < /dev/null)"; then
+        err "git fetch failed"
+        err_output "$out"
+        return 1
     fi
-    resolve_dotfiles_home
-    before="$(git -C "$DOTFILES_HOME" rev-parse HEAD)"
-    git_pull "$DOTFILES_HOME" || exit 1
-    exec "$DOTFILES_HOME/bin/pull" --pulled-from "$before"
-fi
+    if git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/heads/$ref" \
+        || git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/remotes/$remote/$ref"; then
+        out="$(git -C "$DOTFILES_HOME" checkout --quiet "$ref" 2>&1)" || { err "could not switch to $ref"; err_output "$out"; return 1; }
+        git -C "$DOTFILES_HOME" rev-parse --verify --quiet '@{u}' >/dev/null || return 0
+        git_pull "$DOTFILES_HOME"
+    elif git -C "$DOTFILES_HOME" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+        out="$(git -C "$DOTFILES_HOME" checkout --quiet --detach "$ref" 2>&1)" || { err "could not check out $ref"; err_output "$out"; return 1; }
+    else
+        err "no branch or commit named $ref"
+        return 1
+    fi
+}
+
+case "$#:${1:-}" in
+    [23]:--pulled-from) ;;
+    1:-h|1:--help) usage; exit 0 ;;
+    0:|1:[!-]*)
+        header "dot pull${1:+ $1}"
+        if ! command -v git >/dev/null 2>&1; then
+            err "git is required"
+            exit 1
+        fi
+        resolve_dotfiles_home
+        before="$(git -C "$DOTFILES_HOME" rev-parse HEAD)"
+        if (( $# )); then
+            checkout_ref "$1" || exit 1
+        elif ! git -C "$DOTFILES_HOME" symbolic-ref --quiet HEAD >/dev/null; then
+            err "not on a branch (at $(git -C "$DOTFILES_HOME" rev-parse --short HEAD))"
+            note "run \`dot pull main\` to go back"
+            exit 1
+        else
+            git_pull "$DOTFILES_HOME" || exit 1
+        fi
+        exec "$DOTFILES_HOME/bin/pull" --pulled-from "$before" "$@"
+        ;;
+    *) usage >&2; exit 1 ;;
+esac
 
 resolve_dotfiles_home
-pull_summary "$DOTFILES_HOME" "${2:?--pulled-from needs a commit}"
+pull_summary "$DOTFILES_HOME" "${2:?--pulled-from needs a commit}" "${3:-}"
 
 subs_before="$(submodule_heads)"
 if ! out="$(git -C "$DOTFILES_HOME" submodule update --init --recursive --quiet 2>&1)"; then

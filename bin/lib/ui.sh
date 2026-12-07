@@ -51,14 +51,20 @@ git_pull() {
 }
 
 # What a pull in $1 from commit $2 to HEAD brought in, as one line: commits pulled with old → new hash,
-# or up to date. Then the changelog.
+# or up to date. Then the changelog. With $3, the branch or commit checked out instead: one line naming it,
+# then how many commits it moved back, then the changelog of those it moved forward.
 pull_summary() {
-    local dir="$1" before after upstream
+    local dir="$1" before after upstream back
 
     before="$(git -C "$dir" rev-parse --short "$2")"
     after="$(git -C "$dir" rev-parse --short HEAD)"
     upstream="$(git -C "$dir" rev-parse --abbrev-ref '@{u}' 2>/dev/null || echo upstream)"
-    if [[ "$before" == "$after" ]]; then
+    if [[ -n "${3:-}" ]]; then
+        ok "checked out $3  $UI_DIM$before → $after$UI_RESET"
+        back="$(git -C "$dir" rev-list --count "$after..$before")"
+        (( back == 0 )) || note "moved back $(plural "$back" commit)"
+        [[ -z "$(git -C "$dir" rev-list -n 1 "$before..$after")" ]] || changelog "$dir" "$before" "$after"
+    elif [[ "$before" == "$after" ]]; then
         ok "up to date with $upstream"
     else
         ok "pulled $(plural "$(git -C "$dir" rev-list --count "$before..$after")" commit)  $UI_DIM$before → $after$UI_RESET"
