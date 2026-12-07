@@ -1,4 +1,4 @@
-# fork of crcandy-slurm: creamy blue (256-color 110, #87afd7) instead of green, no clock
+# fork of crcandy-nougat: creamy blue (256-color 110, #87afd7) instead of green, no clock
 PROMPT=''
 
 if [[ -n "$SLURM_JOB_ID" ]]; then
