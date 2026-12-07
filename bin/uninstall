@@ -5,8 +5,8 @@ set -euo pipefail
 NONINTERACTIVE_DOTFILES="${NONINTERACTIVE_DOTFILES:-0}"
 
 source_path="${BASH_SOURCE[0]:-}"
-if [[ -f "$(dirname -- "$source_path")/lib/ui.sh" ]]; then
-    source "$(dirname -- "$source_path")/lib/ui.sh"
+if [[ -f "$(dirname -- "$source_path")/lib/gitsync.sh" ]]; then
+    source "$(dirname -- "$source_path")/lib/gitsync.sh"
 else
     # piped from curl: plain marks
     header() { printf '● %s\n' "$*"; }

@@ -1,147 +1,22 @@
 #!/usr/bin/env bash
-# pull [<commit>]: fetch every branch, then pull the checked-out branch or check out <commit> (a branch name
-# or a hash), then update submodules, check config hookups, install nvim plugins and reapply permissions.
-# After the git pull, the freshly pulled bin/pull runs the rest as `pull --pulled-from <commit before the pull> [<commit>]`.
-# Keep accepting --pulled-from without <commit>: older checkouts exec the new bin/pull that way.
+# pull [<commit>]: pull the checked-out branch or check out <commit>, a branch name or a hash, and update
+# submodules (gitsync_pull), then check config hookups, install nvim plugins and reapply permissions.
 
 set -euo pipefail
 
 PERMISSIONS_MANIFEST_NAME=".permissions"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/lib/ui.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/gitsync.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/permissions.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/hookup.sh"
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/nvim.sh"
 
-is_git_worktree() {
-    local dir="$1"
+gitsync_pull "$@"
 
-    git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1
-}
+check_configs "$GITSYNC_DIR"
 
-resolve_dotfiles_home() {
-    if [[ -z "${DOTFILES_HOME:-}" ]]; then
-        err "DOTFILES_HOME is not set"
-        note "dotfiles is not set up yet, so there is nothing to pull"
-        exit 1
-    fi
+install_nvim_plugins "$GITSYNC_DIR"
 
-    if [[ ! -d "$DOTFILES_HOME" ]]; then
-        err "DOTFILES_HOME path not found: $DOTFILES_HOME"
-        exit 1
-    fi
+enforce_permissions_manifest "$GITSYNC_DIR" "$PERMISSIONS_MANIFEST_NAME"
 
-    DOTFILES_HOME="$(realpath "$DOTFILES_HOME")"
-
-    if ! is_git_worktree "$DOTFILES_HOME"; then
-        err "DOTFILES_HOME is not a git checkout: $DOTFILES_HOME"
-        exit 1
-    fi
-}
-
-# "path hash" for each submodule's checked-out commit
-submodule_heads() {
-    git -C "$DOTFILES_HOME" submodule status --recursive 2>/dev/null | awk '{sub(/^[ +U-]/, ""); print $2, substr($1, 1, 7)}'
-}
-
-# One line for the submodules, then one per submodule the pull moved.
-submodule_summary() {
-    local before="$1" path hash old total=0 moved=0 lines=()
-
-    while read -r path hash; do
-        total=$((total + 1))
-        old="$(awk -v p="$path" '$1 == p {print $2}' <<< "$before")"
-        [[ "$old" != "$hash" ]] || continue
-        moved=$((moved + 1))
-        lines+=("$path ${old:-new} → $hash")
-    done < <(submodule_heads)
-    (( total )) || return 0
-    ok "submodules: $total checked out, $moved moved"
-    for path in ${lines[@]+"${lines[@]}"}; do
-        note "$path"
-    done
-}
-
-usage() {
-    printf 'usage: dot pull [<commit>]\n\n'
-    printf '  <commit>   a branch name to switch to and pull, or a commit hash to check out;\n'
-    printf '             `dot pull main` goes back to main\n'
-}
-
-remote_name() {
-    git -C "$DOTFILES_HOME" config branch.main.remote 2>/dev/null || echo origin
-}
-
-# Fetch every branch of the remote, dropping ones deleted there, so `dot pull <branch>` and completion see them.
-fetch_all() {
-    local out
-
-    if ! out="$(GIT_TERMINAL_PROMPT=0 git -C "$DOTFILES_HOME" fetch --quiet --prune "$(remote_name)" 2>&1 < /dev/null)"; then
-        err "git fetch failed"
-        err_output "$out"
-        return 1
-    fi
-}
-
-# Check out $1: a local or remote branch (pulled when it tracks one), else a commit (detached HEAD).
-checkout_ref() {
-    local ref="$1" remote out
-
-    remote="$(remote_name)"
-    if git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/heads/$ref" \
-        || git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/remotes/$remote/$ref"; then
-        out="$(git -C "$DOTFILES_HOME" checkout --quiet "$ref" 2>&1)" || { err "could not switch to $ref"; err_output "$out"; return 1; }
-        git -C "$DOTFILES_HOME" rev-parse --verify --quiet '@{u}' >/dev/null || return 0
-        git_pull "$DOTFILES_HOME"
-    elif git -C "$DOTFILES_HOME" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
-        out="$(git -C "$DOTFILES_HOME" checkout --quiet --detach "$ref" 2>&1)" || { err "could not check out $ref"; err_output "$out"; return 1; }
-    else
-        err "no branch or commit named $ref"
-        return 1
-    fi
-}
-
-case "$#:${1:-}" in
-    [23]:--pulled-from) ;;
-    1:-h|1:--help) usage; exit 0 ;;
-    0:|1:[!-]*)
-        header "dot pull${1:+ $1}"
-        if ! command -v git >/dev/null 2>&1; then
-            err "git is required"
-            exit 1
-        fi
-        resolve_dotfiles_home
-        before="$(git -C "$DOTFILES_HOME" rev-parse HEAD)"
-        fetch_all || exit 1
-        if (( $# )); then
-            checkout_ref "$1" || exit 1
-        elif ! git -C "$DOTFILES_HOME" symbolic-ref --quiet HEAD >/dev/null; then
-            err "not on a branch (at $(git -C "$DOTFILES_HOME" rev-parse --short HEAD))"
-            note "run \`dot pull main\` to go back"
-            exit 1
-        else
-            git_pull "$DOTFILES_HOME" || exit 1
-        fi
-        exec "$DOTFILES_HOME/bin/pull" --pulled-from "$before" "$@"
-        ;;
-    *) usage >&2; exit 1 ;;
-esac
-
-resolve_dotfiles_home
-pull_summary "$DOTFILES_HOME" "${2:?--pulled-from needs a commit}" "${3:-}"
-
-subs_before="$(submodule_heads)"
-if ! out="$(git -C "$DOTFILES_HOME" submodule update --init --recursive --quiet 2>&1)"; then
-    err "could not update submodules"
-    err_output "$out"
-    exit 1
-fi
-submodule_summary "$subs_before"
-
-check_configs "$DOTFILES_HOME"
-
-install_nvim_plugins "$DOTFILES_HOME"
-
-enforce_permissions_manifest "$DOTFILES_HOME" "$PERMISSIONS_MANIFEST_NAME"
-
-UI_NESTED=1 bash "$DOTFILES_HOME/bin/vscode-theme" install || warn "VS Code theme update failed"
+UI_NESTED=1 bash "$GITSYNC_DIR/bin/vscode-theme" install || warn "VS Code theme update failed"

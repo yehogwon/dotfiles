@@ -1,0 +1,5 @@
+# gitsync settings (modules/gitsync/README.md)
+command=dot
+title=dotfiles
+accent=38;5;74
+spinner=⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏

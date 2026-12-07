@@ -6,7 +6,7 @@ set -euo pipefail
 EXT_ID="yehogwon.dotfiles-theme"
 THEME_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../vscode/theme" && pwd -P)"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/lib/ui.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/gitsync.sh"
 
 find_code_cli() {
     local app_cli="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"

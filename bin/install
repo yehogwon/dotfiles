@@ -11,10 +11,10 @@ DOTFILES_REPO_URL="${DOTFILES_REPO_URL:-$DEFAULT_DOTFILES_REPO_URL}"
 NONINTERACTIVE_DOTFILES="${NONINTERACTIVE_DOTFILES:-0}"
 BOOTSTRAP_CLONED=0
 
-# bin/lib/ui.sh, or plain marks while piped from curl, until the clone's own copy is sourced.
-ui_lib="$(dirname -- "${BASH_SOURCE[0]:-.}")/lib/ui.sh"
-if [[ -f "$ui_lib" ]]; then
-    source "$ui_lib"
+# gitsync's ● output, or plain marks while piped from curl, until the clone's own copy is sourced.
+gitsync_lib="$(dirname -- "${BASH_SOURCE[0]:-.}")/lib/gitsync.sh"
+if [[ -f "$gitsync_lib" ]]; then
+    source "$gitsync_lib"
 else
     header() { printf '● %s\n' "$*"; }
     ok() { printf '  ✓ %s\n' "$*"; }
@@ -208,7 +208,7 @@ is_linux_platform() {
 
 header "dot install"
 resolve_dotfiles_dir
-source "$DOTFILES_DIR/bin/lib/ui.sh"
+source "$DOTFILES_DIR/bin/lib/gitsync.sh"
 source "$DOTFILES_DIR/bin/lib/permissions.sh"
 source "$DOTFILES_DIR/bin/lib/hookup.sh"
 source "$DOTFILES_DIR/bin/lib/nvim.sh"

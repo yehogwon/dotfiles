@@ -3,8 +3,5 @@
 
 set -euo pipefail
 
-DOTFILES_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-source "$DOTFILES_DIR/bin/lib/ui.sh"
-
-header "dot push"
-git_push_line "$DOTFILES_DIR" "$@"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/gitsync.sh"
+gitsync_push "$@"

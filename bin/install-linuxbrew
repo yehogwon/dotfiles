@@ -7,7 +7,7 @@ BREW_REPO="$BREW_ROOT/Homebrew"
 BREW_BIN_DIR="$BREW_ROOT/bin"
 BREW_BIN="$BREW_BIN_DIR/brew"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/lib/ui.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/gitsync.sh"
 
 run_quiet() {
     "$@" </dev/null >/dev/null 2>&1

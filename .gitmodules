@@ -16,3 +16,9 @@
 [submodule "shell/zsh/custom/plugins/zsh-autosuggestions"]
 	path = shell/zsh/custom/plugins/zsh-autosuggestions
 	url = https://github.com/zsh-users/zsh-autosuggestions
+[submodule "modules/gitsync"]
+	path = modules/gitsync
+	url = https://github.com/yehogwon/gitsync
+	branch = main
+	ignore = all
+	update = none
