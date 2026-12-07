@@ -1,4 +1,19 @@
-# dot: complete subcommands from dot --commands
+# dot: complete subcommands from dot --commands; after `dot pull`, branches, then recent commits on main
+
+# Local branches, then origin's not checked out locally (without origin/), as "branch<TAB>last commit subject"
+_dot_branches() {
+    {
+        git -C "$DOTFILES_HOME" for-each-ref --format='%(refname:short)%09%(subject)' refs/heads
+        git -C "$DOTFILES_HOME" for-each-ref --format='%(refname:lstrip=3)%09%(subject)' refs/remotes/origin
+    } 2>/dev/null | awk -F '\t' '$1 != "HEAD" && !seen[$1]++'
+}
+
+# The last 20 commits on main (origin's when fetched), as "hash<TAB>subject"
+_dot_commits() {
+    local ref=origin/main
+    git -C "$DOTFILES_HOME" rev-parse --verify --quiet "$ref" >/dev/null || ref=main
+    git -C "$DOTFILES_HOME" log -n 20 --format='%h%x09%s' "$ref" 2>/dev/null
+}
 
 if [ -n "${ZSH_VERSION-}" ]; then
     _dot() {
@@ -6,6 +21,17 @@ if [ -n "${ZSH_VERSION-}" ]; then
             local -a cmds
             cmds=( ${(f)"$(command dot --commands 2>/dev/null)"} )
             _describe 'dot command' cmds
+        elif (( CURRENT == 3 )) && [[ ${words[2]} == pull ]]; then
+            local -a branches commits
+            local line
+            for line in ${(f)"$(_dot_branches)"}; do
+                branches+=( "${line%%$'\t'*}:${line#*$'\t'}" )
+            done
+            for line in ${(f)"$(_dot_commits)"}; do
+                commits+=( "${line%%$'\t'*}:${line#*$'\t'}" )
+            done
+            _describe -V 'branch' branches
+            _describe -V 'commit on main' commits
         else
             _files
         fi
@@ -15,6 +41,8 @@ elif [ -n "${BASH_VERSION-}" ]; then
     _dot() {
         if [ "$COMP_CWORD" -eq 1 ]; then
             COMPREPLY=( $(compgen -W "$(command dot --commands 2>/dev/null)" -- "${COMP_WORDS[1]}") )
+        elif [ "$COMP_CWORD" -eq 2 ] && [ "${COMP_WORDS[1]}" = pull ]; then
+            COMPREPLY=( $(compgen -W "$(_dot_branches | cut -f1; _dot_commits | cut -f1)" -- "${COMP_WORDS[2]}") )
         else
             COMPREPLY=( $(compgen -f -- "${COMP_WORDS[COMP_CWORD]}") )
         fi

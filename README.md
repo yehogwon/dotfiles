@@ -12,7 +12,7 @@ source ~/.bashrc  # (or ~/.zshrc)
 ## Usage
 
 ```sh
-dot pull           # pull, update submodules, install new nvim plugins and reapply permissions; says when to rerun install
+dot pull           # fetch all branches, pull, update submodules, install new nvim plugins and reapply permissions; says when to rerun install
 dot pull <commit>  # same, at a branch (switch to it and pull) or a commit hash; `dot pull main` goes back
 dot install        # hook up config files added or changed since the last install
 dot push           # push committed changes upstream (commit them yourself first)

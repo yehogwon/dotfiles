@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# pull [<commit>]: pull the latest checkout, or check out <commit> (a branch name or a hash), then update
-# submodules, check config hookups, install nvim plugins and reapply permissions.
+# pull [<commit>]: fetch every branch, then pull the checked-out branch or check out <commit> (a branch name
+# or a hash), then update submodules, check config hookups, install nvim plugins and reapply permissions.
 # After the git pull, the freshly pulled bin/pull runs the rest as `pull --pulled-from <commit before the pull> [<commit>]`.
 # Keep accepting --pulled-from without <commit>: older checkouts exec the new bin/pull that way.
 
@@ -68,16 +68,26 @@ usage() {
     printf '             `dot pull main` goes back to main\n'
 }
 
-# Fetch, then check out $1: a local or remote branch (pulled when it tracks one), else a commit (detached HEAD).
-checkout_ref() {
-    local ref="$1" remote out
+remote_name() {
+    git -C "$DOTFILES_HOME" config branch.main.remote 2>/dev/null || echo origin
+}
 
-    remote="$(git -C "$DOTFILES_HOME" config branch.main.remote 2>/dev/null || echo origin)"
-    if ! out="$(GIT_TERMINAL_PROMPT=0 git -C "$DOTFILES_HOME" fetch --quiet "$remote" 2>&1 < /dev/null)"; then
+# Fetch every branch of the remote, dropping ones deleted there, so `dot pull <branch>` and completion see them.
+fetch_all() {
+    local out
+
+    if ! out="$(GIT_TERMINAL_PROMPT=0 git -C "$DOTFILES_HOME" fetch --quiet --prune "$(remote_name)" 2>&1 < /dev/null)"; then
         err "git fetch failed"
         err_output "$out"
         return 1
     fi
+}
+
+# Check out $1: a local or remote branch (pulled when it tracks one), else a commit (detached HEAD).
+checkout_ref() {
+    local ref="$1" remote out
+
+    remote="$(remote_name)"
     if git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/heads/$ref" \
         || git -C "$DOTFILES_HOME" show-ref --verify --quiet "refs/remotes/$remote/$ref"; then
         out="$(git -C "$DOTFILES_HOME" checkout --quiet "$ref" 2>&1)" || { err "could not switch to $ref"; err_output "$out"; return 1; }
@@ -102,6 +112,7 @@ case "$#:${1:-}" in
         fi
         resolve_dotfiles_home
         before="$(git -C "$DOTFILES_HOME" rev-parse HEAD)"
+        fetch_all || exit 1
         if (( $# )); then
             checkout_ref "$1" || exit 1
         elif ! git -C "$DOTFILES_HOME" symbolic-ref --quiet HEAD >/dev/null; then
