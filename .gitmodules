@@ -13,3 +13,6 @@
 [submodule "modules/vim-gitgutter"]
 	path = modules/vim-gitgutter
 	url = https://github.com/airblade/vim-gitgutter
+[submodule "shell/zsh/custom/plugins/zsh-autosuggestions"]
+	path = shell/zsh/custom/plugins/zsh-autosuggestions
+	url = https://github.com/zsh-users/zsh-autosuggestions
