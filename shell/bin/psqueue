@@ -1,0 +1,42 @@
+#!/bin/bash
+
+# squeue as a table: state colors, your own jobs in bold, one GPU column.
+# Arguments go to squeue (-u, -p, -t, ...). With a format option of your own
+# (-o, -O, --format, --Format, --json, --yaml), -i/--iterate, or a help or
+# version flag, it runs plain squeue instead.
+#
+# --watch [--interval SECONDS] shows the table full-screen and refreshes it
+# (every 2 s by default); rows scroll, and the table fits itself to the pane.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../tools"
+
+if ! command -v squeue >/dev/null 2>&1; then
+    print_red "psqueue: squeue not found; this machine has no Slurm client" >&2
+    exit 1
+fi
+
+watch=0 plain=""
+for arg in "$@"; do
+    case $arg in
+        --watch) watch=1 ;;
+        -o*|-O*|--format|--format=*|--Format|--Format=*|--json*|--yaml*|-i*|--iterate*|--help|--usage|-V|--version)
+            plain=$arg
+            ;;
+    esac
+done
+
+if [[ -n $plain ]]; then
+    if (( watch )); then
+        print_red "psqueue: --watch can't be combined with $plain" >&2
+        exit 2
+    fi
+    exec squeue "$@"
+fi
+
+if ! command -v uv >/dev/null 2>&1; then
+    print_red "psqueue: uv not found; install it with:" >&2
+    echo "  curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+    exit 1
+fi
+
+exec uv run --no-project --quiet --with rich --with textual python "$(dirname "${BASH_SOURCE[0]}")/../lib/psqueue.py" "$@"
