@@ -21,6 +21,32 @@ _nougat_cuda() {
   fi
 }
 
+# Fetch the dotfiles main, over HTTPS for a GitHub SSH remote so no key or passphrase is asked for.
+_nougat_dot_fetch() {
+  local remote url
+  remote=$(git -C $DOTFILES_HOME config branch.main.remote 2>/dev/null || echo origin)
+  url=$(git -C $DOTFILES_HOME remote get-url $remote 2>/dev/null)
+  export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10'
+  if [[ $url =~ '^(ssh://)?git@github\.com[:/](.+)$' ]]; then
+    git -C $DOTFILES_HOME fetch --quiet "https://github.com/$match[2]" "+refs/heads/main:refs/remotes/$remote/main" && return
+  fi
+  git -C $DOTFILES_HOME fetch --quiet $remote main
+}
+
+# Dotfiles commits not yet pulled; main is fetched in the background at most once an hour.
+_nougat_dot() {
+  local stamp=${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/prompt-fetch n
+  local -a fresh=($stamp(Nmh-1))
+  if (( ! $#fresh )); then
+    mkdir -p ${stamp:h} && touch $stamp
+    _nougat_dot_fetch </dev/null &>/dev/null &!
+  fi
+  n=$(git -C $DOTFILES_HOME rev-list --count 'HEAD..main@{u}' 2>/dev/null)
+  if (( n > 0 )); then
+    print -rn -- " %{$fg[blue]%}[dot:↓$n]%{$reset_color%}"
+  fi
+}
+
 PROMPT=''
 
 if [[ -n "$SLURM_JOB_ID" ]]; then
@@ -35,6 +61,7 @@ PROMPT+='$(git_prompt_info)'
 PROMPT+='$(_nougat_term)'
 PROMPT+='$(_nougat_cuda)'
 PROMPT+='%(1j. %{$fg[yellow]%}[jobs:%j]%{$reset_color%}.)'
+PROMPT+='$(_nougat_dot)'
 PROMPT+=$'\n'
 
 if [[ -n "$SLURM_JOB_ID" ]]; then
